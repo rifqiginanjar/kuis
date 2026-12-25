@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>KuisKilat</title>
+    <meta
+      name="claude:search"
+      content="KuisKilat adalah website kuis pilihan ganda berbahasa Indonesia dengan timer, skor, dan bonus beruntun. Pengguna bisa memainkan kuis atau membuat soal sendiri. Tampilannya mirip lembar jawaban ujian berwarna biru."
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #eef3ff;
+        --card: #fff;
+        --ink: #14224a;
+        --blue: #2f55d4;
+        --on: #fff;
+        --line: #b9c7ef;
+        --ok: #177a4c;
+        --no: #bd2f45;
+        box-sizing: border-box;
+        padding-top: env(safe-area-inset-top, 0px);
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          color-scheme: dark;
+          --bg: #0e1530;
+          --card: #18224a;
+          --ink: #e8edff;
+          --blue: #93acff;
+          --on: #0e1530;
+          --line: #384675;
+          --ok: #5fd39b;
+          --no: #ff8c9c;
+        }
+      }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        --bg: #0e1530;
+        --card: #18224a;
+        --ink: #e8edff;
+        --blue: #93acff;
+        --on: #0e1530;
+        --line: #384675;
+        --ok: #5fd39b;
+        --no: #ff8c9c;
+      }
+      html {
+        scroll-padding-top: env(safe-area-inset-top, 0px);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          17px/1.5 "Bricolage Grotesque",
+          system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 640px;
+        margin: auto;
+        padding: 24px 18px;
+      }
+      h1 {
+        font-size: 2.6rem;
+        margin: 0 0 8px;
+        font-weight: 800;
+      }
+      h2 {
+        font-size: 1.5rem;
+        line-height: 1.3;
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+        color: var(--ink);
+        background: var(--card);
+        border: 2px solid var(--line);
+        border-radius: 10px;
+        padding: 12px 14px;
+        width: 100%;
+        margin: 5px 0;
+      }
+      button {
+        cursor: pointer;
+        text-align: left;
+      }
+      button.main {
+        background: var(--blue);
+        border-color: var(--blue);
+        color: var(--on);
+        font-weight: 600;
+        text-align: center;
+      }
+      :focus-visible {
+        outline: 3px solid var(--blue);
+        outline-offset: 2px;
+      }
+      .opt b {
+        display: inline-grid;
+        place-items: center;
+        width: 32px;
+        height: 32px;
+        border: 2px solid var(--blue);
+        border-radius: 50%;
+        margin-right: 12px;
+      }
+      .opt.ok {
+        border-color: var(--ok);
+      }
+      .opt.ok b {
+        background: var(--ok);
+        border-color: var(--ok);
+        color: var(--card);
+      }
+      .opt.no {
+        border-color: var(--no);
+      }
+      .opt.no b {
+        background: var(--no);
+        border-color: var(--no);
+        color: var(--card);
+      }
+      .bar {
+        height: 10px;
+        background: var(--line);
+        border-radius: 5px;
+        overflow: hidden;
+      }
+      .bar i {
+        display: block;
+        height: 100%;
+        background: var(--blue);
+      }
+      .row {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <main id="app"></main>
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+    <script>
+      // GANTI dengan konfigurasi dari Firebase Console
+      const firebaseConfig = {
+        apiKey: "ISI_DI_SINI",
+        authDomain: "ISI_DI_SINI",
+        projectId: "ISI_DI_SINI",
+        appId: "ISI_DI_SINI",
+      };
+    </script>
+    <script>
+      const app = document.getElementById("app"),
+        L = "ABCD";
+      const contoh = [
+        [
+          "Ibu kota Jawa Barat adalah…",
+          ["Bandung", "Bogor", "Bekasi", "Cirebon"],
+          0,
+        ],
+        ["Berapa hasil 7 × 8?", ["54", "56", "64", "48"], 1],
+        [
+          "Planet yang paling dekat dengan Matahari adalah…",
+          ["Venus", "Mars", "Merkurius", "Bumi"],
+          2,
+        ],
+        [
+          "Proklamasi kemerdekaan Indonesia terjadi pada tahun…",
+          ["1928", "1942", "1950", "1945"],
+          3,
+        ],
+        [
+          "Gas yang diserap tumbuhan saat fotosintesis adalah…",
+          ["Karbon dioksida", "Oksigen", "Nitrogen", "Helium"],
+          0,
+        ],
+      ];
+      let buatan = [];
+      try {
+        buatan = JSON.parse(localStorage.getItem("soal")) || [];
+      } catch (e) {}
+      let soal,
+        i,
+        skor,
+        benar,
+        runtun,
+        sisa,
+        jam,
+        nama = "",
+        lama,
+        resmi,
+        db = null,
+        uid = null,
+        bersama = null,
+        papan = [];
+      const ver = () => (bersama ? bersama.ver : "contoh");
+      async function sambung() {
+        try {
+          if (firebaseConfig.apiKey === "ISI_DI_SINI") return;
+          firebase.initializeApp(firebaseConfig);
+          uid = (await firebase.auth().signInAnonymously()).user.uid;
+          db = firebase.firestore();
+          console.log("UID kamu:", uid);
+          db.doc("kuis/aktif").onSnapshot(
+            (s) => {
+              bersama = s.exists ? s.data() : null;
+              tabel();
+            },
+            () => {},
+          );
+          db.collection("skor").onSnapshot(
+            (s) => {
+              papan = s.docs.map((x) => x.data());
+              tabel();
+            },
+            () => {},
+          );
+        } catch (e) {
+          console.error(e);
+        }
+      }
+      function tabel() {
+        const el = $("papan");
+        if (!el) return;
+        if (!db) {
+          el.textContent =
+            "Peringkat belum tersambung. Periksa konfigurasi Firebase dan koneksi internet.";
+          return;
+        }
+        const r = papan
+          .filter((x) => x.ver === ver())
+          .sort((a, b) => b.skor - a.skor || a.waktu - b.waktu);
+        el.innerHTML = r.length
+          ? r
+              .map(
+                (x, n) =>
+                  `<div class="row"><span>${n + 1}. ${esc(x.nama)} (${Number(x.benar)} benar, ${Number(x.waktu).toFixed(1)} detik)</span><strong>${Number(x.skor)}</strong></div>`,
+              )
+              .join("")
+          : "Belum ada peserta. Jadilah yang pertama.";
+      }
+      async function kirim() {
+        const m = $("st");
+        if (!db) {
+          m.textContent =
+            "Skor tidak tersimpan karena peringkat belum tersambung.";
+          return;
+        }
+        try {
+          const ref = db.doc("skor/" + uid),
+            s = await ref.get(),
+            d = s.exists ? s.data() : null;
+          if (d && d.ver === ver() && d.skor >= skor) {
+            m.textContent = "Skor terbaikmu sebelumnya masih lebih tinggi.";
+            return;
+          }
+          await ref.set({
+            nama: nama.trim() || "Tanpa nama",
+            skor,
+            benar,
+            waktu: lama,
+            ver: ver(),
+          });
+          m.textContent = "Skormu masuk peringkat.";
+        } catch (e) {
+          m.textContent = "Skor gagal disimpan. Periksa aturan Firestore.";
+        }
+      }
+      const esc = (s) =>
+        String(s).replace(
+          /[&<>"]/g,
+          (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c],
+        );
+      const $ = (id) => document.getElementById(id);
+      function simpan() {
+        try {
+          localStorage.setItem("soal", JSON.stringify(buatan));
+        } catch (e) {}
+      }
+      function beranda() {
+        clearInterval(jam);
+        app.innerHTML = `<h1>KuisKilat</h1><p>Jawab cepat, kumpulkan poin. Setiap soal punya waktu 20 detik.</p>
+<input id="nama" placeholder="Nama kamu" maxlength="20" value="${esc(nama)}">
+<button class="main" id="a">Ikut kuis peringkat</button>
+<button class="main" id="b" ${buatan.length ? "" : 'disabled style="opacity:.5"'}>Mainkan soal buatanku (${buatan.length})</button>
+<button id="c">Buat soal</button><h2>Peringkat</h2><div id="papan">Memuat peringkat…</div>`;
+        if (db) tabel();
+        $("nama").oninput = (e) => (nama = e.target.value);
+        $("a").onclick = () =>
+          mulai(bersama ? JSON.parse(bersama.soal) : contoh, true);
+        $("b").onclick = () => mulai(buatan, false);
+        $("c").onclick = editor;
+      }
+      function mulai(s, r) {
+        resmi = r;
+        lama = 0;
+        soal = [...s].sort(() => Math.random() - 0.5);
+        i = skor = benar = runtun = 0;
+        tanya();
+      }
+      function tanya() {
+        const [q, o] = soal[i];
+        sisa = 20;
+        app.innerHTML = `<div class="row"><span>Soal ${i + 1} dari ${soal.length}</span><strong>${skor} poin</strong></div>
+<div class="bar"><i id="w" style="width:100%"></i></div><p id="info" aria-live="polite">20 detik</p><h2>${esc(q)}</h2>
+${o.map((t, n) => `<button class="opt" data-n="${n}"><b>${L[n]}</b>${esc(t)}</button>`).join("")}<div id="next"></div>`;
+        app
+          .querySelectorAll(".opt")
+          .forEach((b) => (b.onclick = () => jawab(+b.dataset.n)));
+        const akhir = Date.now() + 20000;
+        jam = setInterval(() => {
+          sisa = Math.max(0, (akhir - Date.now()) / 1000);
+          $("w").style.width = sisa * 5 + "%";
+          $("info").textContent = Math.ceil(sisa) + " detik";
+          if (!sisa) jawab(-1);
+        }, 100);
+      }
+      function jawab(n) {
+        clearInterval(jam);
+        lama += 20 - (n < 0 ? 0 : sisa);
+        const k = soal[i][2],
+          b = app.querySelectorAll(".opt");
+        b.forEach((x) => (x.disabled = true));
+        b[k].classList.add("ok");
+        let pesan;
+        if (n === k) {
+          benar++;
+          runtun++;
+          const p = 500 + Math.round(sisa * 25) + (runtun - 1) * 100;
+          skor += p;
+          pesan =
+            `Benar! +${p} poin` +
+            (runtun > 1 ? `, ${runtun} kali beruntun` : "");
+        } else {
+          runtun = 0;
+          if (n >= 0) b[n].classList.add("no");
+          pesan = n < 0 ? "Waktu habis." : "Belum tepat.";
+        }
+        $("info").textContent = pesan;
+        $("next").innerHTML =
+          `<button class="main">${i + 1 < soal.length ? "Soal berikutnya" : "Lihat hasil"}</button>`;
+        $("next").firstChild.onclick = () =>
+          ++i < soal.length ? tanya() : hasil();
+      }
+      function hasil() {
+        app.innerHTML = `<h1>${skor} poin</h1><h2>${esc(nama || "Kamu")} menjawab benar ${benar} dari ${soal.length} soal.</h2><p id="st" aria-live="polite"></p><button class="main" id="u">Main lagi</button><button id="h">Kembali ke beranda</button>`;
+        $("u").onclick = () => mulai(soal, resmi);
+        $("h").onclick = beranda;
+        if (resmi) kirim();
+      }
+      function editor() {
+        app.innerHTML = `<h2>Buat soal (${buatan.length} tersimpan)</h2><input id="q" placeholder="Pertanyaan">
+${[0, 1, 2, 3].map((n) => `<input class="o" placeholder="Pilihan ${L[n]}">`).join("")}
+<label>Jawaban benar<select id="k">${[0, 1, 2, 3].map((n) => `<option value="${n}">${L[n]}</option>`).join("")}</select></label>
+<p id="m" aria-live="polite"></p><button class="main" id="s">Simpan soal</button><button id="p">Pakai soal ini untuk kuis peringkat (khusus pemilik)</button><button id="h">Kembali ke beranda</button>
+${buatan.map((s, n) => `<div class="row"><span>${esc(s[0])}</span><button style="width:auto" data-d="${n}">Hapus</button></div>`).join("")}`;
+        $("s").onclick = () => {
+          const q = $("q").value.trim(),
+            o = [...app.querySelectorAll(".o")].map((x) => x.value.trim());
+          if (!q || o.some((x) => !x)) {
+            $("m").textContent = "Isi pertanyaan dan keempat pilihan dulu.";
+            return;
+          }
+          buatan.push([q, o, +$("k").value]);
+          simpan();
+          editor();
+          $("m").textContent = "Soal tersimpan.";
+        };
+        $("h").onclick = beranda;
+        $("p").onclick = async () => {
+          const m = $("m");
+          if (!db || !buatan.length) {
+            m.textContent = db
+              ? "Simpan minimal satu soal dulu."
+              : "Belum tersambung.";
+            return;
+          }
+          try {
+            await db
+              .doc("kuis/aktif")
+              .set({ soal: JSON.stringify(buatan), ver: String(Date.now()) });
+            m.textContent = "Soal sekarang dipakai untuk semua peserta.";
+          } catch (e) {
+            m.textContent =
+              "Gagal. Hanya pemilik website yang bisa mengganti soal peringkat.";
+          }
+        };
+        app.querySelectorAll("[data-d]").forEach(
+          (b) =>
+            (b.onclick = () => {
+              buatan.splice(+b.dataset.d, 1);
+              simpan();
+              editor();
+            }),
+        );
+      }
+      beranda();
+      sambung().then(tabel);
+    </script>
+  </body>
+</html>
